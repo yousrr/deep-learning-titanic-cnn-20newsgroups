@@ -1,0 +1,254 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{amsmath}
+
+\geometry{margin=2.4cm}
+\setlength{\parskip}{0.55em}
+\setlength{\parindent}{0pt}
+
+\title{Projet de fin de module\\Deep Learning}
+\author{
+Réalisé par : Bourakkadi Yousr {\hspace{5cm}}\\[0.4cm]
+Encadré par : Mestari Mohamed {\hspace{5cm}}\\[0.4cm]
+}
+\date{Année universitaire 2025--2026}
+
+\begin{document}
+
+\maketitle
+
+\newpage
+\section*{Remerciements}
+
+Avant de commencer ce rapport, je tiens à remercier notre enseignant pour les explications données pendant le module de Deep Learning et pour les notions vues en cours, surtout celles liées à PyTorch, aux réseaux de neurones et aux architectures adaptées à chaque type de données. Ce projet m'a demandé de reprendre plusieurs notions qui n'étaient pas simples au début, comme la rétropropagation, les convolutions, les modèles récurrents et le fonctionnement d'un système encodeur-décodeur.
+
+Je remercie aussi mes camarades pour les échanges autour des erreurs rencontrées pendant l'exécution du notebook. Certaines parties m'ont demandé plusieurs tests, notamment pour garder un projet exécutable sur CPU tout en respectant les consignes du sujet. Ce travail m'a permis de mieux comprendre que le Deep Learning ne consiste pas seulement à lancer un modèle, mais à choisir une architecture cohérente avec la structure des données.
+
+\newpage
+\section*{Résumé}
+
+Ce rapport présente un projet complet de Deep Learning réalisé avec PyTorch. Le travail est organisé en trois parties, comme demandé dans le sujet. La première partie porte sur les données tabulaires avec un MLP appliqué au dataset Titanic. La deuxième partie porte sur la classification d'images avec un CNN appliqué au dataset Digits. La troisième partie traite des séquences textuelles avec des modèles RNN, LSTM, GRU et un mini système Seq2Seq basé sur un corpus réel issu de 20 Newsgroups.
+
+L'objectif du projet n'était pas seulement d'obtenir des scores, mais surtout de comprendre pourquoi chaque architecture est utilisée. Le MLP travaille sur des vecteurs de variables, le CNN exploite la structure spatiale des images, et les modèles récurrents prennent en compte l'ordre des tokens dans une séquence. J'ai aussi inclus des expériences comparatives, des métriques, des matrices de confusion, des visualisations et une discussion critique des limites observées.
+
+\textbf{Mots-clés :} Deep Learning, PyTorch, MLP, CNN, RNN, LSTM, GRU, Seq2Seq, Titanic, Digits, 20 Newsgroups.
+
+\newpage
+\tableofcontents
+\newpage
+
+\section{Introduction}
+
+Dans ce projet, j'ai essayé de suivre une vraie démarche de Deep Learning, depuis la préparation des données jusqu'à l'analyse des résultats. Au début, on peut croire qu'il suffit de choisir un réseau de neurones et de l'entraîner. Mais en travaillant sur les trois parties, j'ai compris que le plus important est d'adapter le modèle au type de données.
+
+J'ai donc organisé le travail autour de trois cas différents. Le premier concerne le dataset Titanic, qui est un problème de classification binaire sur des données tabulaires. Le deuxième concerne le dataset Digits, qui contient des images de chiffres manuscrits. Le troisième concerne un corpus textuel issu de 20 Newsgroups, utilisé pour travailler sur des séquences de mots.
+
+Ces trois cas ne demandent pas les mêmes architectures. Pour Titanic, un MLP est suffisant car les données sont déjà sous forme de variables. Pour les images, un CNN est plus adapté parce qu'il garde la structure spatiale des pixels. Pour les textes, les RNN, LSTM et GRU sont utiles parce qu'ils lisent les tokens dans l'ordre et peuvent garder une mémoire du contexte.
+
+\section{Objectifs du projet}
+
+L'objectif général est de montrer que je sais choisir et implémenter une architecture de Deep Learning selon la nature des données. Le projet couvre trois familles de modèles :
+
+\begin{itemize}
+    \item un MLP pour les données tabulaires ;
+    \item un CNN pour les images ;
+    \item des modèles RNN, LSTM, GRU et Seq2Seq pour les séquences.
+\end{itemize}
+
+Dans chaque partie, j'ai essayé de respecter la même logique : présenter les notions théoriques, préparer les données, implémenter le modèle avec PyTorch, comparer plusieurs choix expérimentaux, puis interpréter les résultats.
+
+\section{Partie I -- MLP et ingénierie PyTorch}
+
+\subsection{Présentation du dataset Titanic}
+
+Pour la partie tabulaire, j'ai choisi le dataset Titanic, déjà présent dans le dossier du projet. Je l'ai gardé parce qu'il correspond bien à une classification réelle : le modèle doit prédire si un passager a survécu ou non. La variable cible est \texttt{survived}.
+
+Les variables utilisées décrivent le passager : la classe du billet, le sexe, l'âge, le tarif payé, le port d'embarquement et certaines informations sur la famille à bord. Le dataset contient aussi des valeurs manquantes, ce qui oblige à faire une préparation correcte avant d'entraîner le modèle.
+
+\subsection{Notions théoriques}
+
+Un MLP, ou perceptron multicouche, est un réseau de neurones composé de couches entièrement connectées. Chaque couche transforme les données avec des poids, des biais et une fonction d'activation. Dans PyTorch, un modèle est construit avec \texttt{nn.Module}. La méthode \texttt{forward} décrit la propagation avant, c'est-à-dire le passage de l'entrée vers la prédiction.
+
+Pendant l'entraînement, la fonction de perte mesure l'erreur entre la prédiction et la vraie réponse. Ensuite, la rétropropagation calcule les gradients, puis l'optimiseur met à jour les paramètres. Les paramètres du modèle peuvent être inspectés avec \texttt{named\_parameters()} et sauvegardés avec \texttt{state\_dict()}.
+
+Le \texttt{device} permet de choisir où les calculs sont faits. Dans mon environnement, PyTorch a utilisé le CPU, car aucun GPU CUDA n'était disponible.
+
+\subsection{Préparation des données}
+
+Avant d'utiliser le MLP, j'ai transformé toutes les données en valeurs numériques. Les variables numériques sont imputées et normalisées. Les variables catégorielles sont encodées. Les données sont ensuite séparées en apprentissage, validation et test.
+
+Cette séparation est importante : le modèle apprend sur l'ensemble d'entraînement, les choix sont suivis avec la validation, et le test sert à mesurer la performance finale sur des données jamais vues.
+
+\subsection{Implémentation du MLP}
+
+Le sujet demande deux versions du MLP. J'ai donc implémenté une version avec \texttt{nn.Sequential} et une version avec une classe personnalisée héritant de \texttt{nn.Module}. Les deux versions servent à comprendre la différence entre une écriture rapide et une écriture plus flexible.
+
+J'ai aussi testé trois stratégies d'initialisation :
+
+\begin{itemize}
+    \item initialisation gaussienne ;
+    \item initialisation constante ;
+    \item initialisation Xavier.
+\end{itemize}
+
+Le meilleur modèle a été sauvegardé puis rechargé afin de vérifier que l'état du réseau peut être conservé et réutilisé.
+
+\subsection{Résultats expérimentaux}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.60\linewidth]{figures_dl/mlp_titanic_confusion.png}
+    \caption{Matrice de confusion du MLP sur Titanic.}
+\end{figure}
+
+La matrice de confusion permet de voir les bonnes et mauvaises prédictions du modèle. Le MLP arrive à apprendre des relations utiles entre les variables du passager et la survie. Cependant, Titanic reste un petit dataset, donc il ne faut pas construire un réseau trop complexe.
+
+\subsection{Question de synthèse -- Partie I}
+
+Un MLP bien paramétré peut constituer une solution pertinente pour la classification tabulaire, car il apprend des combinaisons entre plusieurs variables. Sur Titanic, il peut utiliser en même temps le sexe, l'âge, la classe du billet et le tarif payé pour prédire la survie.
+
+Mais ses limites sont aussi claires. Sur des données tabulaires de petite taille, un MLP peut surapprendre rapidement. Il est aussi moins facile à interpréter qu'un modèle linéaire ou qu'un arbre de décision. Pour moi, le MLP est donc intéressant dans ce projet surtout pour comprendre l'ingénierie PyTorch, mais il n'est pas automatiquement meilleur qu'un modèle classique.
+
+\section{Partie II -- CNN et vision par ordinateur}
+
+\subsection{Présentation du dataset Digits}
+
+Pour la partie image, j'ai utilisé le dataset Digits de scikit-learn. Il contient des images de chiffres manuscrits en taille \(8 \times 8\). Ce dataset est plus léger que MNIST, ce qui permet de l'exécuter rapidement sur CPU, mais il reste un vrai dataset d'images.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\linewidth]{figures_dl/digits_examples.png}
+    \caption{Exemples d'images du dataset Digits.}
+\end{figure}
+
+\subsection{Notions théoriques}
+
+Un MLP est peu adapté aux images parce qu'il transforme l'image en un long vecteur. En faisant cela, il perd l'information de voisinage entre les pixels. Un CNN est plus adapté, car il applique des filtres locaux qui parcourent l'image.
+
+Les idées principales des CNN sont :
+
+\begin{itemize}
+    \item la localité : un filtre regarde une petite zone de l'image ;
+    \item le partage des poids : le même filtre est utilisé partout ;
+    \item la hiérarchie : les couches apprennent progressivement des formes plus complexes.
+\end{itemize}
+
+La taille de sortie d'une convolution dépend de la taille d'entrée, du padding, du stride et de la taille du noyau :
+
+\[
+H_{out} = \left\lfloor \frac{H + 2P - K}{S} \right\rfloor + 1
+\]
+
+\subsection{Implémentation manuelle et PyTorch}
+
+J'ai programmé une corrélation croisée 2D simple, un max-pooling et un average-pooling. Ensuite, j'ai comparé ces résultats avec les couches PyTorch correspondantes. Cette partie sert à comprendre ce que font réellement les couches convolutionnelles, au lieu de les utiliser comme une boîte noire.
+
+\subsection{Modèle CNN et expériences}
+
+J'ai implémenté un CNN inspiré de LeNet, puis j'ai comparé plusieurs variantes. Les expériences changent :
+
+\begin{itemize}
+    \item le padding ;
+    \item le stride ;
+    \item le type de pooling ;
+    \item le nombre de filtres ;
+    \item la présence ou non d'une convolution \(1 \times 1\).
+\end{itemize}
+
+J'ai aussi comparé un MLP simple et un CNN sur le même dataset d'images afin de montrer pourquoi la convolution est plus naturelle pour les images.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.68\linewidth]{figures_dl/cnn_digits_confusion.png}
+    \caption{Matrice de confusion du meilleur modèle image.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\linewidth]{figures_dl/cnn_feature_maps.png}
+    \caption{Cartes de caractéristiques extraites par une couche convolutionnelle.}
+\end{figure}
+
+\subsection{Question de synthèse -- Partie II}
+
+Un CNN est plus pertinent qu'un MLP pour une tâche de classification d'images parce qu'il respecte la structure spatiale de l'image. Les pixels proches ont souvent une relation importante, et les filtres convolutionnels exploitent justement cette relation.
+
+Le padding permet de garder plus d'information sur les bords. Le stride réduit la taille des cartes plus rapidement, mais peut perdre de l'information. Le pooling simplifie les cartes et rend le modèle plus robuste à de petits déplacements. Enfin, augmenter le nombre de filtres ou ajouter une convolution \(1 \times 1\) peut améliorer la capacité du modèle, mais augmente aussi le coût de calcul.
+
+\section{Partie III -- RNN, LSTM, GRU et Seq2Seq}
+
+\subsection{Présentation du corpus textuel}
+
+Pour la partie séquentielle, j'ai utilisé un corpus réel issu de 20 Newsgroups. Les textes sont des messages provenant d'anciens forums de discussion. J'ai utilisé ce corpus pour construire des séquences de mots et entraîner des modèles capables de prédire le prochain token.
+
+\subsection{Notions théoriques}
+
+Un modèle de langage cherche à prédire le prochain mot ou token à partir des précédents. La probabilité d'une séquence peut être décomposée avec la règle de chaîne :
+
+\[
+P(w_1,\dots,w_T)=\prod_{t=1}^{T}P(w_t|w_1,\dots,w_{t-1})
+\]
+
+La perplexité mesure à quel point le modèle est surpris par les vraies séquences. Une perplexité plus faible signifie que le modèle prédit mieux la suite.
+
+Les RNN lisent une séquence étape par étape. Le problème est que les gradients peuvent disparaître ou exploser pendant la rétropropagation à travers le temps. Le gradient clipping limite les gradients trop grands. Les LSTM et GRU ajoutent des mécanismes de portes pour mieux contrôler la mémoire.
+
+\subsection{Préparation des données}
+
+Les textes sont tokenisés, c'est-à-dire transformés en listes de mots. Ensuite, j'ai construit un vocabulaire avec des tokens spéciaux comme \texttt{<pad>}, \texttt{<bos>}, \texttt{<eos>} et \texttt{<unk>}. Les séquences sont ensuite complétées avec du padding pour avoir des tailles compatibles avec les mini-lots.
+
+\subsection{Comparaison RNN, LSTM et GRU}
+
+J'ai implémenté trois modèles de langage : RNN simple, LSTM et GRU. Ils sont comparés en utilisant la perte de validation et la perplexité. J'ai aussi testé l'effet du gradient clipping sur un RNN simple.
+
+Le RNN est plus simple, mais il mémorise moins bien les dépendances longues. Le LSTM et le GRU sont plus stables parce qu'ils contrôlent mieux l'information gardée en mémoire. Le GRU est souvent un bon compromis, car il est plus simple que le LSTM tout en restant plus robuste qu'un RNN classique.
+
+\subsection{Mini système Seq2Seq}
+
+J'ai aussi construit un mini système Seq2Seq avec un encodeur et un décodeur récurrents. L'encodeur lit la séquence d'entrée et produit un état caché. Le décodeur utilise cet état pour générer une séquence de sortie.
+
+Pendant l'entraînement, j'ai utilisé le teacher forcing : le décodeur reçoit parfois le vrai token précédent au lieu de sa propre prédiction. Pour le décodage, j'ai testé deux stratégies :
+
+\begin{itemize}
+    \item le décodage glouton, qui choisit toujours le token le plus probable ;
+    \item le beam search, qui garde plusieurs hypothèses à chaque étape.
+\end{itemize}
+
+\subsection{Question de synthèse -- Partie III}
+
+Les architectures récurrentes permettent de modéliser une séquence parce qu'elles lisent les données dans l'ordre. Un RNN simple suffit pour comprendre le principe, mais il devient limité lorsque le contexte est long. Le passage vers LSTM ou GRU se justifie par le besoin de mieux mémoriser l'information et de stabiliser l'entraînement.
+
+Le passage vers Seq2Seq devient logique lorsqu'on veut générer une séquence complète, pas seulement prédire le prochain token. L'encodeur résume l'entrée, et le décodeur produit progressivement la sortie. Le décodage glouton est simple, alors que le beam search explore plusieurs possibilités, mais demande plus de calcul.
+
+\section{Question transversale finale}
+
+Le Deep Learning repose sur le même principe général : apprendre des paramètres à partir de données pour réduire une erreur. Mais l'architecture doit changer selon la structure des données.
+
+Pour les données tabulaires, le MLP reçoit un vecteur de variables. Le plus important est de bien préparer les colonnes. Pour les images, le CNN est plus adapté parce qu'il exploite la géométrie locale des pixels. Pour les séquences, les RNN, LSTM, GRU et Seq2Seq sont plus adaptés parce qu'ils prennent en compte l'ordre et la mémoire.
+
+Un même paradigme d'apprentissage supervisé doit donc être décliné différemment selon les données. Les images demandent des convolutions, les textes demandent une mémoire séquentielle, et les données tabulaires demandent surtout une bonne représentation des variables. C'est cette adaptation qui rend le modèle cohérent.
+
+\section{Discussion critique}
+
+Ce projet m'a montré que les réseaux de neurones ne sont pas interchangeables. Utiliser un MLP sur une image est possible techniquement, mais ce n'est pas le choix le plus logique. De la même manière, utiliser un CNN sur un tableau de données n'aurait pas vraiment de sens si les variables n'ont pas de structure spatiale.
+
+Une limite importante de mon travail est que les expériences sont volontairement légères. Comme l'exécution se fait sur CPU, j'ai choisi des datasets raisonnables et un nombre d'époques limité. Les résultats sont donc surtout utiles pour comparer les méthodes et comprendre les architectures, pas pour battre les meilleurs scores possibles.
+
+Une autre limite est que le mini Seq2Seq reste simplifié. Il montre le mécanisme encodeur-décodeur, le teacher forcing et les stratégies de décodage, mais il ne remplace pas un vrai système de traduction entraîné sur un grand corpus parallèle.
+
+\section{Conclusion générale}
+
+Ce projet m'a permis de pratiquer plusieurs architectures fondamentales du Deep Learning avec PyTorch. Dans la partie MLP, j'ai compris l'importance de \texttt{nn.Module}, des paramètres, de l'initialisation, du \texttt{state\_dict} et du device. Dans la partie CNN, j'ai mieux compris le rôle des convolutions, du padding, du stride et du pooling. Dans la partie séquentielle, j'ai travaillé sur les RNN, LSTM, GRU, la perplexité, le gradient clipping et le principe du Seq2Seq.
+
+Le point le plus important que je retiens est que le choix du modèle dépend directement du type de données. Un bon projet de Deep Learning ne consiste pas seulement à empiler des couches, mais à choisir une architecture qui respecte la structure des données et à interpréter les résultats avec recul.
+
+\end{document}

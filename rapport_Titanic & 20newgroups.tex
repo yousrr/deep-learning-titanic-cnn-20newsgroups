@@ -1,0 +1,177 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{array}
+
+\geometry{margin=2.4cm}
+\setlength{\parskip}{0.55em}
+\setlength{\parindent}{0pt}
+
+\title{Projet de fin de module\\Prétraitement, représentation, modélisation et analyse des données avec scikit-learn}
+\author{
+Réalisé par : Bourakkadi Yousr {\hspace{5cm}}\\[0.4cm]
+Encadré par : Mestari Mohamed {\hspace{5cm}}\\[0.4cm]
+}
+\date{Année universitaire 2025--2026}
+
+\begin{document}
+
+\maketitle
+
+\newpage
+\section*{Remerciements}
+
+Avant de commencer ce rapport, je tiens à remercier notre enseignant pour les explications données pendant le module et pour les travaux pratiques qui nous ont aidés à comprendre progressivement les étapes d'un projet de machine learning. Je remercie aussi mes camarades pour les échanges autour des erreurs rencontrées, surtout pendant la préparation des données et l'organisation des pipelines.
+
+Ce projet m'a demandé de revoir plusieurs notions vues en cours, mais aussi de chercher par moi-même quand certains résultats n'étaient pas directement évidents. C'est ce travail de test, de correction et de comparaison qui m'a permis de mieux comprendre l'intérêt d'une démarche complète, pas seulement l'utilisation d'un modèle.
+
+\newpage
+\section*{Résumé}
+
+Ce travail présente une démarche complète de traitement et de modélisation avec scikit-learn. J'ai travaillé sur deux types de données : un jeu de données tabulaire, Titanic, et un corpus de textes, 20 Newsgroups. Le premier cas m'a permis de traiter les valeurs manquantes, les variables numériques, les variables catégorielles et les variables ordinales. Le deuxième cas m'a permis de comparer plusieurs façons de transformer un texte en données numériques utilisables par un modèle.
+
+L'objectif du projet n'était pas seulement d'obtenir un bon score. J'ai surtout voulu construire une méthode claire : séparer correctement les données, intégrer les transformations dans des pipelines, comparer plusieurs solutions et interpréter les résultats obtenus. Les meilleurs résultats sont obtenus avec une régression logistique sur Titanic et avec un modèle Naive Bayes associé à un comptage de mots pour la partie texte.
+
+\textbf{Mots-clés :} scikit-learn, pipeline, classification, Titanic, 20 Newsgroups, prétraitement, TF-IDF, validation croisée.
+
+\newpage
+\tableofcontents
+\newpage
+
+\section{Introduction}
+
+Dans ce projet, j'ai essayé de reproduire une vraie démarche de data science, depuis la préparation des données jusqu'à l'analyse des résultats. Au début, il peut être tentant de lancer directement plusieurs modèles et de garder celui qui donne le meilleur score. Mais en travaillant sur le notebook, j'ai vu que la partie la plus importante se trouve souvent avant le modèle : comprendre les colonnes, repérer les valeurs manquantes, choisir les transformations adaptées et éviter les erreurs de méthode.
+
+J'ai donc organisé le travail autour de deux exemples différents. Le premier concerne le dataset Titanic, qui est un problème de classification binaire sur des données tabulaires. Le deuxième concerne le corpus 20 Newsgroups, où il faut classer automatiquement des textes selon leur thème. Ces deux cas ne posent pas les mêmes difficultés, ce qui rend la comparaison intéressante : dans Titanic, le point essentiel est le traitement des colonnes ; dans 20 Newsgroups, le point essentiel est la représentation du texte.
+
+Mon objectif principal était d'obtenir une chaîne de traitement propre et reproductible. Pour cela, j'ai utilisé les outils de scikit-learn comme \texttt{Pipeline}, \texttt{ColumnTransformer}, les encodeurs, les imputeurs et les méthodes de vectorisation de texte. Cette organisation permet de garder les mêmes étapes entre l'entraînement et le test, et surtout de limiter le risque de fuite de données.
+
+\section{Présentation des jeux de données}
+
+\subsection{Dataset Titanic}
+
+Le dataset Titanic contient des informations sur des passagers du navire : l'âge, le sexe, la classe du billet, le tarif payé, le port d'embarquement, le nombre de proches à bord et l'information de survie. La variable cible est \texttt{survived}. Le problème consiste donc à prédire si un passager a survécu ou non.
+
+J'ai séparé les variables selon leur type, car elles ne peuvent pas être traitées de la même manière. Les variables numériques utilisées sont \texttt{age}, \texttt{sibsp}, \texttt{parch} et \texttt{fare}. Les variables nominales sont \texttt{sex}, \texttt{embarked}, \texttt{who} et \texttt{alone}. Les variables \texttt{class} et \texttt{pclass} ont été considérées comme ordinales, parce qu'elles représentent un ordre entre les classes.
+
+Ce dataset contient aussi des valeurs manquantes, surtout pour l'âge. Ce point est important parce qu'un modèle ne peut pas apprendre directement sur des cellules vides. Il fallait donc choisir une méthode d'imputation avant de passer à la modélisation.
+
+\subsection{Corpus 20 Newsgroups}
+
+Pour la partie texte, j'ai utilisé un sous-ensemble du corpus 20 Newsgroups avec quatre catégories : \texttt{rec.autos}, \texttt{comp.graphics}, \texttt{sci.space} et \texttt{talk.politics.misc}. Chaque document correspond à un message, et le modèle doit retrouver la bonne catégorie.
+
+La difficulté ici est différente de celle du dataset Titanic. Un texte n'est pas directement exploitable par un modèle classique : il faut d'abord le transformer en vecteur numérique. Les messages contiennent aussi du bruit, des formulations très différentes, des longueurs variables et parfois des mots peu utiles pour la classification. C'est pour cela que j'ai comparé plusieurs représentations comme le comptage simple, TF-IDF, les n-grammes et le hashing.
+
+\section{Méthodologie}
+
+\subsection{Prétraitement des données tabulaires}
+
+Pour Titanic, j'ai commencé par construire un prétraitement séparé pour chaque type de variable. Les colonnes numériques sont imputées avec la médiane. J'ai choisi la médiane parce qu'elle est moins influencée par les valeurs extrêmes que la moyenne. Pour les colonnes catégorielles, j'ai utilisé la modalité la plus fréquente afin de remplacer les valeurs manquantes.
+
+Ensuite, les variables nominales sont transformées avec \texttt{OneHotEncoder}. Cette méthode crée une colonne par modalité, ce qui évite de donner un faux ordre à des catégories comme le sexe ou le port d'embarquement. Pour les variables ordinales, j'ai utilisé \texttt{OrdinalEncoder}, car l'ordre entre les classes a un sens.
+
+Toutes ces étapes sont regroupées dans un \texttt{ColumnTransformer}. Ce choix rend le code plus clair et permet d'appliquer chaque transformation uniquement aux colonnes concernées. Le \texttt{ColumnTransformer} est ensuite placé dans un \texttt{Pipeline} avec le modèle final. Ainsi, les imputations et les encodages sont appris uniquement sur les données d'entraînement pendant la validation.
+
+J'ai comparé trois pipelines principaux : une régression logistique avec standardisation, une régression logistique avec discrétisation des variables numériques, et un modèle \texttt{LinearSVC}. La discrétisation a été testée parce qu'elle peut parfois simplifier certaines relations, même si elle peut aussi faire perdre une partie de l'information.
+
+\subsection{Représentation des données textuelles}
+
+Pour les textes, la première étape consiste à transformer les documents en matrices numériques. J'ai testé \texttt{CountVectorizer}, qui compte le nombre d'apparitions des mots dans chaque document. Cette approche est simple, mais elle peut donner beaucoup d'importance aux mots très fréquents.
+
+J'ai aussi testé TF-IDF. Cette méthode donne plus de poids aux mots caractéristiques d'un document et réduit le poids des mots trop présents dans tout le corpus. Les n-grammes ont été utilisés pour tenir compte de groupes de mots, par exemple deux mots successifs, ce qui peut aider à mieux comprendre certains sujets. Enfin, le hashing permet de produire une représentation de taille fixe, pratique pour de grands volumes de textes, mais moins facile à interpréter.
+
+Les modèles choisis pour cette partie sont \texttt{MultinomialNB}, \texttt{LinearSVC} et une régression logistique avec hashing. Ces modèles sont adaptés aux données textuelles, car les matrices obtenues sont souvent très grandes et très creuses.
+
+\section{Résultats expérimentaux}
+
+\subsection{Résultats sur Titanic}
+
+L'évaluation sur Titanic a été faite avec une séparation train/test stratifiée. J'ai aussi utilisé une validation croisée à cinq plis sur l'ensemble d'entraînement, afin d'avoir une estimation plus stable des performances. La recherche d'hyperparamètres a surtout porté sur le paramètre \texttt{C} et sur l'équilibrage des classes pour la régression logistique.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcc}
+\toprule
+Pipeline & Accuracy CV & F1 CV \\
+\midrule
+LinearSVC + standardisation & 0.817 & 0.755 \\
+Régression logistique + standardisation & 0.813 & 0.751 \\
+Régression logistique + discrétisation & 0.798 & 0.732 \\
+\bottomrule
+\end{tabular}
+\caption{Comparaison des pipelines tabulaires en validation croisée.}
+\end{table}
+
+Les résultats montrent que \texttt{LinearSVC} et la régression logistique avec standardisation donnent des performances très proches. La version avec discrétisation est un peu moins bonne, ce qui laisse penser que les valeurs continues contiennent ici une information utile qu'il vaut mieux garder.
+
+Après la recherche d'hyperparamètres, la régression logistique avec \texttt{C=10} obtient une accuracy de 0.832 et un F1-score de 0.773 sur le jeu de test. Ce score reste cohérent avec les résultats de la validation croisée, ce qui est plutôt rassurant : le modèle ne semble pas seulement bon sur une séparation particulière.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.62\linewidth]{figures/titanic_confusion_matrix.png}
+    \caption{Matrice de confusion du meilleur pipeline tabulaire.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\linewidth]{figures/titanic_permutation_importance.png}
+    \caption{Importance des variables par permutation sur Titanic.}
+\end{figure}
+
+L'analyse des importances par permutation montre que les variables liées au sexe, à la classe et à l'âge jouent un rôle important. Ce résultat est logique par rapport au contexte historique du Titanic. La matrice de confusion montre cependant que le modèle fait encore des erreurs, ce qui est normal : la survie dépend aussi de décisions humaines, de positions dans le navire et d'autres facteurs qui ne sont pas tous présents dans le dataset.
+
+\subsection{Résultats sur 20 Newsgroups}
+
+Pour le corpus 20 Newsgroups, les pipelines ont été évalués sur le jeu de test officiel. Les résultats montrent que des modèles relativement simples peuvent donner de bonnes performances lorsque la représentation du texte est bien choisie.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcc}
+\toprule
+Pipeline & Accuracy test & F1 macro test \\
+\midrule
+CountVectorizer + MultinomialNB & 0.859 & 0.857 \\
+TF-IDF 1--2 grammes + LinearSVC & 0.850 & 0.848 \\
+TF-IDF unigramme + LinearSVC & 0.848 & 0.846 \\
+Hashing + régression logistique & 0.831 & 0.831 \\
+\bottomrule
+\end{tabular}
+\caption{Comparaison des pipelines textuels sur le jeu de test.}
+\end{table}
+
+Dans cette exécution, le meilleur résultat est obtenu avec \texttt{CountVectorizer} et \texttt{MultinomialNB}. Je m'attendais à ce que TF-IDF soit forcément meilleur, mais les scores montrent que ce n'est pas toujours le cas. Les pipelines TF-IDF restent très proches, donc la représentation reste pertinente, mais le comptage simple fonctionne particulièrement bien avec Naive Bayes dans ce corpus.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\linewidth]{figures/text_confusion_matrix.png}
+    \caption{Matrice de confusion du meilleur pipeline textuel.}
+\end{figure}
+
+Les erreurs apparaissent surtout lorsque les messages sont courts ou lorsqu'ils contiennent des mots qui peuvent appartenir à plusieurs sujets. Par exemple, certains termes techniques peuvent exister à la fois dans des discussions sur l'informatique et sur l'espace. Les n-grammes peuvent aider dans certains cas, mais ils augmentent aussi la taille de la matrice. Le hashing reste rapide et pratique, mais il est moins confortable quand on veut expliquer les mots qui influencent la décision.
+
+\section{Discussion critique}
+
+Ce projet m'a surtout montré l'importance des pipelines. Sans pipeline, il est facile de faire une erreur de méthode, par exemple apprendre une imputation ou une normalisation sur tout le dataset avant la séparation train/test. Avec \texttt{Pipeline} et \texttt{ColumnTransformer}, les étapes sont mieux organisées et l'évaluation devient plus fiable.
+
+Sur Titanic, les modèles linéaires donnent des résultats corrects tout en restant interprétables. La régression logistique est intéressante parce qu'elle donne une base simple et compréhensible. La discrétisation n'a pas amélioré les scores dans ce cas, mais je pense que le test reste utile, car il montre que chaque transformation doit être vérifiée expérimentalement.
+
+Sur les textes, j'ai remarqué que la qualité de la représentation compte autant que le choix du modèle. Un modèle simple peut très bien fonctionner si les mots sont représentés correctement. Le corpus 20 Newsgroups montre aussi une limite importante : le modèle apprend à partir des mots présents dans les messages, mais il ne comprend pas réellement le sens comme un humain. Il repère surtout des indices lexicaux.
+
+Une autre limite du travail est que je n'ai pas testé tous les modèles possibles. J'ai préféré garder une comparaison lisible et cohérente avec les objectifs du module. On pourrait aller plus loin avec une recherche d'hyperparamètres plus large, une analyse plus détaillée des erreurs et des modèles plus avancés.
+
+\section{Conclusion générale}
+
+Ce projet m'a permis de pratiquer une chaîne complète de machine learning avec scikit-learn. Pour la partie Titanic, j'ai travaillé sur la préparation des colonnes, l'imputation, l'encodage, la standardisation, la validation croisée et l'interprétation des résultats. Pour la partie 20 Newsgroups, j'ai appris à transformer des textes en vecteurs numériques et à comparer plusieurs représentations.
+
+Le point le plus important que je retiens est que le modèle final n'est qu'une partie du travail. La qualité du prétraitement, la manière de séparer les données et la cohérence de l'évaluation ont un impact direct sur les résultats. Les pipelines permettent de garder cette démarche propre et de rendre le travail plus facile à reproduire.
+
+Comme amélioration, il serait intéressant de tester d'autres modèles, d'élargir la recherche d'hyperparamètres et d'étudier plus précisément les exemples mal classés. Cela permettrait de mieux comprendre les limites des modèles et d'améliorer progressivement la qualité des prédictions.
+
+\end{document}
